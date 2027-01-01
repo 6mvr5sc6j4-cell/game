@@ -16,7 +16,7 @@
 </head>
 <body>
 
-    <h2>Баланс: <span id="balance">0</span> ⭐️</h2>
+    <h2>Баланс: <span id="balance">...</span> ⭐️</h2>
 
     <div class="card">
         <h3>🚀 Краш</h3>
@@ -37,14 +37,23 @@
         const tg = window.Telegram.WebApp;
         tg.expand();
         
-        // Укажи адрес своего Python-сервера (через ngrok или домен)
         const API_URL = "https://deprive-award-verbalize.ngrok-free.dev"; 
-        const userId = tg.initDataUnsafe?.user?.id || 12345; // 12345 для тестов в браузере
+        const userId = tg.initDataUnsafe?.user?.id || 12345;
+        
+        // Заголовок для обхода страницы-заглушки бесплатного ngrok
+        const HEADERS = {
+            "Content-Type": "application/json",
+            "ngrok-skip-browser-warning": "true"
+        };
 
         async function loadBalance() {
-            const res = await fetch(`${API_URL}/api/balance/${userId}`);
-            const data = await res.json();
-            document.getElementById("balance").innerText = data.balance;
+            try {
+                const res = await fetch(`${API_URL}/api/balance/${userId}`, { headers: HEADERS });
+                const data = await res.json();
+                document.getElementById("balance").innerText = data.balance;
+            } catch (e) {
+                document.getElementById("balance").innerText = "Ошибка сети";
+            }
         }
 
         async function playCrash() {
@@ -52,7 +61,7 @@
             const target_x = Number(document.getElementById("crashX").value);
             const res = await fetch(`${API_URL}/api/play/crash`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: HEADERS,
                 body: JSON.stringify({ user_id: userId, bet, target_x })
             });
             const data = await res.json();
@@ -64,7 +73,6 @@
                 : `💥 Взорвалась на ${data.crash_point}x`;
         }
 
-        // Рисуем поле 5x5 для мин
         const grid = document.getElementById("minesGrid");
         for (let i = 0; i < 25; i++) {
             const cell = document.createElement("div");
@@ -78,7 +86,7 @@
             const bet = Number(document.getElementById("minesBet").value);
             const res = await fetch(`${API_URL}/api/play/mines`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: HEADERS,
                 body: JSON.stringify({ user_id: userId, bet, mines_count: 5, cell_index: index })
             });
             const data = await res.json();
