@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Game</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        body { font-family: sans-serif; background: #18222d; color: white; text-align: center; padding: 20px; }
+        .card { background: #22303f; padding: 15px; border-radius: 12px; margin-bottom: 15px; }
+        input, button { padding: 10px; border-radius: 8px; border: none; font-size: 16px; margin: 5px; }
+        button { background: #3390ec; color: white; font-weight: bold; cursor: pointer; }
+        .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; max-width: 300px; margin: 10px auto; }
+        .cell { background: #2b3c4e; height: 50px; display: flex; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; font-size: 20px; }
+    </style>
+</head>
+<body>
+
+    <h2>Баланс: <span id="balance">0</span> ⭐️</h2>
+
+    <div class="card">
+        <h3>🚀 Краш</h3>
+        <input type="number" id="crashBet" placeholder="Ставка" value="10" style="width: 80px;">
+        <input type="number" id="crashX" placeholder="Авто-стоп X" value="1.5" step="0.1" style="width: 80px;">
+        <button onclick="playCrash()">Запустить</button>
+        <p id="crashRes"></p>
+    </div>
+
+    <div class="card">
+        <h3>💣 Мины (5 мин)</h3>
+        <input type="number" id="minesBet" placeholder="Ставка" value="10" style="width: 80px;">
+        <div class="grid" id="minesGrid"></div>
+        <p id="minesRes"></p>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        
+        // Укажи адрес своего Python-сервера (через ngrok или домен)
+        const API_URL = "https://deprive-award-verbalize.ngrok-free.dev"; 
+        const userId = tg.initDataUnsafe?.user?.id || 12345; // 12345 для тестов в браузере
+
+        async function loadBalance() {
+            const res = await fetch(`${API_URL}/api/balance/${userId}`);
+            const data = await res.json();
+            document.getElementById("balance").innerText = data.balance;
+        }
+
+        async function playCrash() {
+            const bet = Number(document.getElementById("crashBet").value);
+            const target_x = Number(document.getElementById("crashX").value);
+            const res = await fetch(`${API_URL}/api/play/crash`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ user_id: userId, bet, target_x })
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.detail);
+            
+            document.getElementById("balance").innerText = data.new_balance;
+            document.getElementById("crashRes").innerText = data.won 
+                ? `🎉 Забрал! Улетела на ${data.crash_point}x (+${data.win_amount} ⭐️)` 
+                : `💥 Взорвалась на ${data.crash_point}x`;
+        }
+
+        // Рисуем поле 5x5 для мин
+        const grid = document.getElementById("minesGrid");
+        for (let i = 0; i < 25; i++) {
+            const cell = document.createElement("div");
+            cell.className = "cell";
+            cell.innerText = "❓";
+            cell.onclick = () => playMines(i);
+            grid.appendChild(cell);
+        }
+
+        async function playMines(index) {
+            const bet = Number(document.getElementById("minesBet").value);
+            const res = await fetch(`${API_URL}/api/play/mines`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ user_id: userId, bet, mines_count: 5, cell_index: index })
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.detail);
+
+            document.getElementById("balance").innerText = data.new_balance;
+            const cells = document.querySelectorAll(".cell");
+            cells.forEach((c, idx) => {
+                c.innerText = data.mines.includes(idx) ? "💣" : "💎";
+            });
+            document.getElementById("minesRes").innerText = data.won 
+                ? `💎 Чисто! Выигрыш: +${data.win_amount} ⭐️` 
+                : `💥 Бабах! Ты попал на мину`;
+        }
+
+        loadBalance();
+    </script>
+</body>
+</html>
