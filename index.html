@@ -4,8 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mini Game</title>
-    <script>document.write('<scr'+'ipt src="https://telegram.org'+'/js/telegram-web-app.js"></scr'+'ipt>');</script>
-
     <style>
         body { font-family: sans-serif; background: #18222d; color: white; text-align: center; padding: 20px; }
         .card { background: #22303f; padding: 15px; border-radius: 12px; margin-bottom: 15px; }
@@ -34,6 +32,85 @@
         <p id="minesRes"></p>
     </div>
 
+    <script>
+        const API_URL = "https://deprive-award-verbalize.ngrok-free.dev";
+        const HEADERS = {
+            "Content-Type": "application/json",
+            "ngrok-skip-browser-warning": "true"
+        };
+
+        let userId = 12345;
+
+        const grid = document.getElementById("minesGrid");
+        for (let i = 0; i < 25; i++) {
+            const cell = document.createElement("div");
+            cell.className = "cell";
+            cell.innerText = "❓";
+            cell.onclick = () => playMines(i);
+            grid.appendChild(cell);
+        }
+
+        async function loadBalance() {
+            try {
+                const res = await fetch(`${API_URL}/api/balance/${userId}`, { headers: HEADERS });
+                const data = await res.json();
+                document.getElementById("balance").innerText = data.balance;
+            } catch (e) {
+                document.getElementById("balance").innerText = "Ошибка сети";
+            }
+        }
+
+        async function playCrash() {
+            const bet = Number(document.getElementById("crashBet").value);
+            const target_x = Number(document.getElementById("crashX").value);
+            const res = await fetch(`${API_URL}/api/play/crash`, {
+                method: "POST",
+                headers: HEADERS,
+                body: JSON.stringify({ user_id: userId, bet, target_x })
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.detail);
+            
+            document.getElementById("balance").innerText = data.new_balance;
+            document.getElementById("crashRes").innerText = data.won 
+                ? `🎉 Забрал! Улетела на ${data.crash_point}x (+${data.win_amount} ⭐️)` 
+                : `💥 Взорвалась на ${data.crash_point}x`;
+        }
+
+        async function playMines(index) {
+            const bet = Number(document.getElementById("minesBet").value);
+            const res = await fetch(`${API_URL}/api/play/mines`, {
+                method: "POST",
+                headers: HEADERS,
+                body: JSON.stringify({ user_id: userId, bet, mines_count: 5, cell_index: index })
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.detail);
+
+            document.getElementById("balance").innerText = data.new_balance;
+            const cells = document.querySelectorAll(".cell");
+            cells.forEach((c, idx) => {
+                c.innerText = data.mines.includes(idx) ? "💣" : "💎";
+            });
+            document.getElementById("minesRes").innerText = data.won 
+                ? `💎 Чисто! Выигрыш: +${data.win_amount} ⭐️` 
+                : `💥 Бабах! Ты попал на мину`;
+        }
+
+        // Ждем полную загрузку скрипта Telegram и только потом берем ID и баланс
+        const tgScript = document.createElement("script");
+        tgScript.src = "https://telegram.org" + "/js/telegram-web-app.js";
+        tgScript.onload = () => {
+            if (window.Telegram?.WebApp) {
+                window.Telegram.WebApp.expand();
+                userId = window.Telegram.WebApp.initDataUnsafe?.user?.id || 12345;
+            }
+            loadBalance();
+        };
+        document.head.appendChild(tgScript);
+    </script>
+</body>
+</html>
     <script>
         const tg = window.Telegram?.WebApp;
         if (tg) tg.expand();
